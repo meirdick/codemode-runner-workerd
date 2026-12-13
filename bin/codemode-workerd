@@ -1,0 +1,157 @@
+#!/usr/bin/env php
+<?php
+
+// Runs the local workerd sidecar of the workerd runner (SPEC.md rule 15.5).
+//
+//   vendor/bin/codemode-workerd --install
+//   vendor/bin/codemode-workerd [--url URL] [--token TOKEN] [--timeout-ms N]
+//                               [--heap-mb N] [--max-rss-mb N] [--binary PATH]
+//                               [--check] [--bwrap] [--no-token]
+//
+// --install installs the tested workerd release with npm into
+// ~/.cache/codemode/workerd (or $XDG_CACHE_HOME/codemode/workerd), prints its
+// path and version, and exits 0. It needs no token and starts no sidecar.
+//
+// --check checks the workerd version and exits 0. --check --bwrap also runs
+// `workerd --version` in the bwrap sandbox of --bwrap: exit 0 when bwrap can
+// run workerd on this host, else exit 2 with the reason (bwrap is missing,
+// user namespaces are blocked, or the host is not Linux). codemode:install
+// and codemode:start of codemode/laravel run it to set bwrap on or off.
+//
+// URL and token come from the flags, else from CODEMODE_WORKERD_URL and
+// CODEMODE_WORKERD_TOKEN, as the runner config reads them. The default URL
+// is http://127.0.0.1:8787. A token is required unless --no-token is given
+// with a unix:// URL.
+//
+// It checks that workerd is at least workerd 2026-11-24 (the first release
+// that takes compatibility date 2026-12-01), writes the config,
+// starts workerd, prints "ready <url>" and keeps it running: it restarts
+// workerd when it exits, or when /health gets no answer for timeoutMs + 3000
+// ms (a busy program holds the only thread of workerd). Stop it with SIGTERM
+// or Ctrl-C. Exit status 2 for a setup fault.
+
+declare(strict_types=1);
+
+// The autoloader of the app first (Composer sets _composer_autoload_path for
+// a vendor/bin proxy), then the app's vendor/ seen from the package, then the
+// package's own dev install.
+foreach ([$GLOBALS['_composer_autoload_path'] ?? null, __DIR__.'/../../../autoload.php', __DIR__.'/../vendor/autoload.php'] as $autoload) {
+    if (is_string($autoload) && is_file($autoload)) {
+        require $autoload;
+        break;
+    }
+}
+
+use CodeMode\Workerd\Sidecar;
+use CodeMode\Workerd\WorkerdBinary;
+
+$fail = function (string $text): never {
+    fwrite(STDERR, "codemode-workerd: {$text}\n");
+    exit(2);
+};
+$env = fn (string $name): ?string => is_string($v = getenv($name)) && $v !== '' ? $v : null;
+
+$opts = ['url' => null, 'token' => null, 'timeout-ms' => '10000', 'heap-mb' => '128', 'max-rss-mb' => '2048', 'binary' => null];
+$flags = ['install' => false, 'check' => false, 'bwrap' => false, 'no-token' => false];
+$args = array_slice($argv, 1);
+for ($i = 0; $i < count($args); $i++) {
+    $a = $args[$i];
+    if (preg_match('/^--([a-z-]+)(?:=(.*))?$/', $a, $m) !== 1) {
+        $fail("unknown argument {$a}.");
+    }
+    $name = $m[1];
+    if (array_key_exists($name, $flags)) {
+        $flags[$name] = true;
+    } elseif (array_key_exists($name, $opts)) {
+        $opts[$name] = isset($m[2]) && $m[2] !== '' ? $m[2] : ($args[++$i] ?? $fail("--{$name} needs a value."));
+    } else {
+        $fail("unknown option --{$name}.");
+    }
+}
+foreach (['timeout-ms', 'heap-mb', 'max-rss-mb'] as $name) {
+    if (preg_match('/^\d+$/', (string) $opts[$name]) !== 1) {
+        $fail("--{$name} takes a whole number.");
+    }
+}
+
+if ($flags['install']) {
+    // --install only installs: it needs no token and starts no sidecar.
+    $dir = WorkerdBinary::installDir();
+    $binary = WorkerdBinary::installed($dir);
+    if ($binary === null) {
+        fwrite(STDERR, 'codemode-workerd: installing workerd@'.WorkerdBinary::TESTED_NPM." into {$dir} with npm\n");
+        try {
+            $binary = WorkerdBinary::install($dir);
+        } catch (RuntimeException $e) {
+            $fail($e->getMessage());
+        }
+    }
+    try {
+        $version = WorkerdBinary::check($binary);
+    } catch (RuntimeException $e) {
+        $fail($e->getMessage());
+    }
+    fwrite(STDOUT, "workerd {$version} at {$binary}: installed\n");
+    exit(0);
+}
+
+$binary = $opts['binary'] ?? WorkerdBinary::find();
+if ($binary === null) {
+    $fail('workerd was not found in WORKERD_BIN, '.WorkerdBinary::installDir().' or PATH. '.WorkerdBinary::installHint());
+}
+try {
+    $version = WorkerdBinary::check($binary);
+} catch (RuntimeException $e) {
+    $fail($e->getMessage());
+}
+if ($flags['check'] && $flags['bwrap']) {
+    // --check --bwrap: can bwrap run workerd on this host? Starts no sidecar.
+    $reason = Sidecar::bwrapCheck($binary);
+    if ($reason !== null) {
+        $fail("bwrap cannot run workerd on this host: {$reason}.");
+    }
+    fwrite(STDOUT, "workerd {$version} at {$binary}: ok in bwrap\n");
+    exit(0);
+}
+if ($flags['check']) {
+    fwrite(STDOUT, "workerd {$version} at {$binary}: ok (minimum ".WorkerdBinary::MINIMUM_DATE.")\n");
+    exit(0);
+}
+
+$url = $opts['url'] ?? $env('CODEMODE_WORKERD_URL') ?? 'http://127.0.0.1:8787';
+$token = $opts['token'] ?? $env('CODEMODE_WORKERD_TOKEN');
+if ($token === null && ! $flags['no-token']) {
+    $fail('give a token: --token or CODEMODE_WORKERD_TOKEN (for example openssl rand -hex 32). The runner sends it as a bearer token.');
+}
+if ($token === null && ! str_starts_with($url, 'unix://')) {
+    $fail('--no-token needs a unix:// URL: on TCP any local process could run programs.');
+}
+$wrapper = [];
+if ($flags['bwrap']) {
+    if (! str_starts_with($url, 'unix://')) {
+        $fail('--bwrap needs a unix:// URL: the sandbox has no network.');
+    }
+    $socketDir = dirname(substr($url, strlen('unix://')));
+    if ($socketDir === '/tmp' || $socketDir === sys_get_temp_dir()) {
+        $fail('--bwrap needs the socket in a directory of its own: workerd can see that directory.');
+    }
+    $wrapper = Sidecar::bwrap($binary, socketDir: $socketDir);
+}
+
+try {
+    $sidecar = new Sidecar(
+        binary: $binary,
+        url: $url,
+        token: $token,
+        timeoutMs: (int) $opts['timeout-ms'],
+        heapLimitMb: (int) $opts['heap-mb'],
+        wrapper: $wrapper,
+        maxRssBytes: (int) $opts['max-rss-mb'] * 1024 * 1024,
+        log: fn (string $text) => fwrite(STDERR, '['.gmdate('H:i:s')."] codemode-workerd: {$text}\n"),
+    );
+    $sidecar->start();
+} catch (Throwable $e) {
+    $fail($e->getMessage());
+}
+fwrite(STDOUT, "ready {$sidecar->url()} workerd {$version}\n");
+$sidecar->serve();

@@ -1,0 +1,74 @@
+{
+    "name": "codemode/runner-workerd",
+    "description": "workerd runner for code mode: runs a program in a V8 isolate that a local workerd sidecar starts with its Worker Loader.",
+    "keywords": [
+        "laravel",
+        "mcp",
+        "ai",
+        "code-mode",
+        "javascript",
+        "workerd",
+        "v8",
+        "runner"
+    ],
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://codemode-laravel.meirdick.com",
+    "support": {
+        "issues": "https://github.com/meirdick/codemode/issues",
+        "source": "https://github.com/meirdick/codemode",
+        "docs": "https://codemode-laravel.meirdick.com/docs/"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../codemode",
+            "options": {
+                "symlink": true,
+                "versions": {
+                    "codemode/codemode": "0.1.1"
+                }
+            }
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "codemode/codemode": "^0.1.1"
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.0 || ^4.0"
+    },
+    "suggest": {
+        "ext-pcntl": "Lets vendor/bin/codemode-workerd stop on SIGTERM and Ctrl-C."
+    },
+    "autoload": {
+        "psr-4": {
+            "CodeMode\\Workerd\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "CodeMode\\Workerd\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/codemode-workerd"
+    ],
+    "extra": {
+        "laravel": {
+            "codemode-runners": {
+                "workerd": "CodeMode\\Workerd\\WorkerdRunnerFactory"
+            }
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "sort-packages": true
+    }
+}
