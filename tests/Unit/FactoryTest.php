@@ -76,7 +76,7 @@ it('declares its factory for the Laravel package (rule 15.1)', function () {
 
     expect($composer['extra']['laravel']['codemode-runners'])->toBe(['workerd' => WorkerdRunnerFactory::class])
         ->and($composer['require']['php'])->toBe('^8.2')
-        ->and($composer['require']['codemode/codemode'])->toBe('^0.1.1')
+        ->and($composer['require']['codemode/codemode'])->toBe('^0.2.0')
         ->and($composer['bin'])->toBe(['bin/codemode-workerd']);
 });
 
