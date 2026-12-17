@@ -65,7 +65,8 @@
         "DisposableStack",
         "AsyncDisposableStack",
         "structuredClone",
-        "tools"
+        "tools",
+        "input"
     ],
     "absentGlobals": [
         "fetch",

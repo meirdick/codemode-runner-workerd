@@ -1,5 +1,5 @@
 // The harness: the main module of each Dynamic Worker that runs a program
-// (protocol harness-4). The loader sends it as text, with "program.js" (the
+// (protocol harness-5). The loader sends it as text, with "program.js" (the
 // program in a wrapper) and "gate.js" (the dynamic import() gate).
 //
 // It does in the isolate what packages/codemode/reference/run-node.mjs does
@@ -27,7 +27,7 @@ import { gate } from "./gate.js";
 import * as v8Math from "./math.js";
 import { sort as v8Sort, toSorted as v8ToSorted } from "./sort.js";
 
-const VERSION = "harness-4";
+const VERSION = "harness-5";
 
 // ---------------------------------------------------------------------------
 // Copies of built-ins, taken before the program runs.
@@ -827,7 +827,7 @@ function installRealm() {
   // Rule 13.4: a name of the profile that this engine does not have.
   for (let i = 0; i < PROFILE.globals.length; i++) {
     const name = PROFILE.globals[i];
-    if (name === "tools" || name === "console" || name === "structuredClone" || hasOwn(G, name)) continue;
+    if (name === "tools" || name === "input" || name === "console" || name === "structuredClone" || hasOwn(G, name)) continue;
     const access = function () { return absent(name); };
     defineProperty(G, name, { get: access, set: access, enumerable: false, configurable: false });
   }
@@ -841,6 +841,15 @@ function installRealm() {
   }
   freeze(tools);
   defineProperty(G, "tools", { value: tools, writable: false, enumerable: false, configurable: false });
+  const deepFreeze = (v) => {
+    if (v !== null && typeof v === "object") {
+      const keys = Object.keys(v);
+      for (let i = 0; i < keys.length; i++) deepFreeze(v[keys[i]]);
+      freeze(v);
+    }
+    return v;
+  };
+  defineProperty(G, "input", { value: deepFreeze(JSON.parse(opts.inputJson == null ? "null" : opts.inputJson)), writable: false, enumerable: false, configurable: false });
 
   // Section 10: five console methods, no others.
   const consoleObject = {

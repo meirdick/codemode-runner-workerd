@@ -11,7 +11,7 @@ $scenario = json_decode((string) file_get_contents($file), true);
 $body = (string) file_get_contents('php://input');
 if (($_SERVER['REQUEST_URI'] ?? '') === '/health') {
     header('Content-Type: application/json');
-    echo json_encode(['ok' => true, 'version' => 'loader-4/harness-4', 'lastExit' => null]);
+    echo json_encode(['ok' => true, 'version' => 'loader-5/harness-5', 'lastExit' => null]);
 
     return true;
 }

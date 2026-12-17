@@ -86,11 +86,11 @@ it('ships the profile of the core package (rule 13)', function () {
     expect($shipped)->toBe(json_decode((string) json_encode(Profile::toArray()), true));
 });
 
-it('speaks loader protocol loader-4/harness-4 (rule 12.4)', function () {
+it('speaks loader protocol loader-5/harness-5 (rule 12.4)', function () {
     $core = (string) file_get_contents(dirname(__DIR__, 2).'/worker/core.js');
 
-    expect(Protocol::VERSION)->toBe('loader-4/harness-4')
-        ->and($core)->toContain('export const VERSION = "loader-4/harness-4";');
+    expect(Protocol::VERSION)->toBe('loader-5/harness-5')
+        ->and($core)->toContain('export const VERSION = "loader-5/harness-5";');
 });
 
 it('names the first workerd release that takes compatibility date 2026-12-01', function () {

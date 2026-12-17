@@ -26,7 +26,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "codemode/codemode": "0.1.1"
+                    "codemode/codemode": "0.2.0"
                 }
             }
         }
@@ -35,7 +35,7 @@
         "php": "^8.2",
         "ext-curl": "*",
         "ext-json": "*",
-        "codemode/codemode": "^0.1.1"
+        "codemode/codemode": "^0.2.0"
     },
     "require-dev": {
         "pestphp/pest": "^3.0 || ^4.0"

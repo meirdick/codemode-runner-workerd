@@ -10,7 +10,7 @@ namespace CodeMode\Workerd;
 final class Protocol
 {
     /** Rule 12.4: the loader protocol of contract 1. */
-    public const VERSION = 'loader-4/harness-4';
+    public const VERSION = 'loader-5/harness-5';
 
     /** The V8 heap cap of one isolate: --max-old-space-size=128 locally, 128 MB on Cloudflare (rule 8.6). */
     public const MEMORY_CAP_BYTES = 134_217_728;

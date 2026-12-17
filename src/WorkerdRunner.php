@@ -14,6 +14,7 @@ use CodeMode\HostValue;
 use CodeMode\Json;
 use CodeMode\Limits;
 use CodeMode\Profile;
+use CodeMode\ProgramInput;
 use CodeMode\RunError;
 use CodeMode\RunInputs;
 use CodeMode\RunnerFault;
@@ -113,15 +114,19 @@ final class WorkerdRunner implements CodeRunner, Closeable
         return $this->endpoint->baseUrl;
     }
 
-    public function run(string $source, ToolBridge $bridge, ?Limits $limits = null, ?RunInputs $inputs = null): RunResult
+    public function run(string $source, ToolBridge $bridge, ?Limits $limits = null, ?RunInputs $inputs = null, mixed $input = null): RunResult
     {
         $limits ??= new Limits;
         $inputs = ($inputs ?? new RunInputs)->resolve();
+        $inputJson = ProgramInput::encode($input);
+        if (ProgramInput::tooDeep($inputJson)) {
+            return ProgramInput::limit($inputs);
+        }
         $names = array_map(fn (ToolDefinition $tool): string => $tool->name, $bridge->definitions());
         $this->waitWhileBlocked();
 
         for ($attempt = 1; ; $attempt++) {
-            $run = new RunState($source, $names, $limits, $inputs);
+            $run = new RunState($source, $names, $limits, $inputs, $inputJson);
             try {
                 return $this->bridge === Bridge::WebSocket
                     ? $this->overWebSocket($run, $bridge)
@@ -154,7 +159,7 @@ final class WorkerdRunner implements CodeRunner, Closeable
             'source' => $run->source,
             'tools' => $run->names,
             'limits' => $run->limitsArray(),
-            'inputs' => ['nowMs' => $run->inputs->nowMs, 'seed' => $run->inputs->seed],
+            'inputs' => ['nowMs' => $run->inputs->nowMs, 'seed' => $run->inputs->seed, 'inputJson' => $run->inputJson],
             'keep' => $this->keepConnection,
         ]);
         try {
@@ -321,7 +326,7 @@ final class WorkerdRunner implements CodeRunner, Closeable
                 'source' => $run->source,
                 'tools' => $run->names,
                 'limits' => $run->limitsArray(),
-                'inputs' => ['nowMs' => $run->inputs->nowMs, 'seed' => $run->inputs->seed],
+                'inputs' => ['nowMs' => $run->inputs->nowMs, 'seed' => $run->inputs->seed, 'inputJson' => $run->inputJson],
                 'remainingMs' => $remaining,
                 'journalFrom' => $from,
                 'journal' => array_slice($journal, $from),

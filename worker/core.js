@@ -1,5 +1,5 @@
 // The loader of the workerd runner and the Cloudflare runner (protocol
-// loader-4/harness-4, SPEC.md rule 12.4). loader.js (local workerd) and
+// loader-5/harness-5, SPEC.md rule 12.4). loader.js (local workerd) and
 // hosted.js (Cloudflare) are the main modules; this module holds the logic.
 //
 // One script for two homes: a local `workerd serve` (the config that
@@ -30,8 +30,8 @@ import MATH from "./isolate/math.js";
 import SORT from "./isolate/sort.js";
 import PROFILE_TEXT from "./profile.json";
 
-export const VERSION = "loader-4/harness-4";
-const HARNESS_VERSION = "harness-4";
+export const VERSION = "loader-5/harness-5";
+const HARNESS_VERSION = "harness-5";
 const COMPATIBILITY_DATE = "2026-12-01";
 export const PROFILE = JSON.parse(PROFILE_TEXT);
 const MAX_DEPTH = PROFILE.maxDepth;
@@ -164,7 +164,7 @@ export function checkSpec(spec) {
     source: spec.source,
     tools: spec.tools,
     limits: { timeoutMs: l.timeoutMs, maxToolCalls: l.maxToolCalls, maxOutputBytes: l.maxOutputBytes, maxMemoryBytes: l.maxMemoryBytes },
-    inputs: { nowMs: inputs.nowMs, seed: inputs.seed },
+    inputs: { nowMs: inputs.nowMs, seed: inputs.seed, inputJson: typeof inputs.inputJson === "string" ? inputs.inputJson : "null" },
     runId: typeof spec.runId === "string" ? spec.runId.slice(0, 64) : "",
   };
 }
@@ -419,6 +419,7 @@ export async function startIsolate(env, prepared, run) {
         limits: run.limits,
         nowMs: run.spec.inputs.nowMs,
         seed: run.spec.inputs.seed,
+        inputJson: run.spec.inputs.inputJson,
         profile: PROFILE,
         icuDiffers: ICU_DIFFERS,
       });

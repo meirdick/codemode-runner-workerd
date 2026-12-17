@@ -36,6 +36,7 @@ final class RunState
         public readonly array $names,
         public readonly Limits $limits,
         public readonly RunInputs $inputs,
+        public readonly string $inputJson = 'null',
     ) {
         $this->runId = bin2hex(random_bytes(8));
         $this->begin = microtime(true);

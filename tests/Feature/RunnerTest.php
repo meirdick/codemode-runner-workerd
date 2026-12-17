@@ -63,7 +63,7 @@ function faultOf(Closure $run): RunnerUnavailable
     throw new RuntimeException('run() did not throw RunnerUnavailable.');
 }
 
-const STARTED = ['type' => 'started', 'version' => 'loader-4/harness-4'];
+const STARTED = ['type' => 'started', 'version' => 'loader-5/harness-5'];
 
 it('refuses a wrong token as auth', function (Bridge $bridge) {
     $e = faultOf(fn () => (new WorkerdRunner(sidecar()['url'], 'wrong', $bridge))->run('return 1;', new FakeBridge));
@@ -102,13 +102,13 @@ it('sends the protocol version, and the loader refuses another one', function ()
 
     expect($line['type'])->toBe('fault')
         ->and($line['reason'])->toBe('misconfigured')
-        ->and($line['message'])->toContain('loader-4/harness-4');
+        ->and($line['message'])->toContain('loader-5/harness-5');
 });
 
 it('retries a start fault once, then gives the run (rule 11.4)', function () {
     $fake = fakeLoader([
-        ['lines' => [['type' => 'fault', 'version' => 'loader-4/harness-4', 'reason' => 'lost', 'message' => 'The Dynamic Worker did not start.']]],
-        ['lines' => [STARTED, ['type' => 'done', 'version' => 'loader-4/harness-4', 'ok' => true, 'json' => '7', 'noValue' => false, 'error' => null, 'logs' => []]]],
+        ['lines' => [['type' => 'fault', 'version' => 'loader-5/harness-5', 'reason' => 'lost', 'message' => 'The Dynamic Worker did not start.']]],
+        ['lines' => [STARTED, ['type' => 'done', 'version' => 'loader-5/harness-5', 'ok' => true, 'json' => '7', 'noValue' => false, 'error' => null, 'logs' => []]]],
     ]);
     $result = (new WorkerdRunner($fake['url'], 'x', Bridge::Replay))->run('return 7;', new FakeBridge);
 
@@ -116,7 +116,7 @@ it('retries a start fault once, then gives the run (rule 11.4)', function () {
 });
 
 it('maps a capacity fault of the loader to capacity after one retry (rule 12.10)', function () {
-    $fake = fakeLoader([['lines' => [['type' => 'fault', 'version' => 'loader-4/harness-4', 'reason' => 'capacity', 'message' => 'Too many dynamic workers.']]]]);
+    $fake = fakeLoader([['lines' => [['type' => 'fault', 'version' => 'loader-5/harness-5', 'reason' => 'capacity', 'message' => 'Too many dynamic workers.']]]]);
     $e = faultOf(fn () => (new WorkerdRunner($fake['url'], 'x', Bridge::Replay))->run('return 1;', new FakeBridge));
 
     expect($e->reason)->toBe(RunnerFault::Capacity)->and($fake['requests']())->toHaveCount(2);
@@ -125,7 +125,7 @@ it('maps a capacity fault of the loader to capacity after one retry (rule 12.10)
 it('does not retry a start that the daily cap refused: one start, one count (rule 12.10)', function () {
     // The text of the loader that is deployed now (durable-run.js, capFault):
     // the PHP side reads no new field, so an old loader works too.
-    $fake = fakeLoader([['lines' => [['type' => 'fault', 'version' => 'loader-4/harness-4', 'reason' => 'capacity', 'message' => 'The daily cap of 25 Dynamic Workers is reached for 2026-12-13 (UTC). The operator can raise MAX_DYNAMIC_WORKERS_PER_DAY.']]]]);
+    $fake = fakeLoader([['lines' => [['type' => 'fault', 'version' => 'loader-5/harness-5', 'reason' => 'capacity', 'message' => 'The daily cap of 25 Dynamic Workers is reached for 2026-12-13 (UTC). The operator can raise MAX_DYNAMIC_WORKERS_PER_DAY.']]]]);
     $e = faultOf(fn () => (new WorkerdRunner($fake['url'], 'x', Bridge::Replay))->run('return 1;', new FakeBridge));
 
     expect($e->reason)->toBe(RunnerFault::Capacity)
@@ -142,8 +142,8 @@ it('reads the daily cap text that the loader sends', function () {
 
 it('never retries after a tool call was sent (rule 11.4)', function () {
     $fake = fakeLoader([
-        ['lines' => [STARTED, ['type' => 'pending', 'version' => 'loader-4/harness-4', 'call' => ['name' => 'echo', 'argsJson' => '{"a":1}'], 'logs' => []]]],
-        ['lines' => [['type' => 'fault', 'version' => 'loader-4/harness-4', 'reason' => 'lost', 'message' => 'gone']]],
+        ['lines' => [STARTED, ['type' => 'pending', 'version' => 'loader-5/harness-5', 'call' => ['name' => 'echo', 'argsJson' => '{"a":1}'], 'logs' => []]]],
+        ['lines' => [['type' => 'fault', 'version' => 'loader-5/harness-5', 'reason' => 'lost', 'message' => 'gone']]],
     ]);
     $tools = new FakeBridge(['echo' => fn (array $a) => $a]);
     $e = faultOf(fn () => (new WorkerdRunner($fake['url'], 'x', Bridge::Replay))->run('return await tools.echo({ a: 1 });', $tools));
@@ -174,8 +174,8 @@ it('gives the token command, not the update command, for a loader with no RUNNER
 // A23: PHP runs only tools of the run's tool list, whatever the loader asks.
 it('A23 runs only tools from the tool list, whatever the loader asks', function () {
     $fake = fakeLoader([
-        ['lines' => [STARTED, ['type' => 'pending', 'version' => 'loader-4/harness-4', 'call' => ['name' => 'delete_everything', 'argsJson' => '{}'], 'logs' => []]]],
-        ['lines' => [['type' => 'done', 'version' => 'loader-4/harness-4', 'ok' => true, 'json' => '1', 'noValue' => false, 'error' => null, 'logs' => []]]],
+        ['lines' => [STARTED, ['type' => 'pending', 'version' => 'loader-5/harness-5', 'call' => ['name' => 'delete_everything', 'argsJson' => '{}'], 'logs' => []]]],
+        ['lines' => [['type' => 'done', 'version' => 'loader-5/harness-5', 'ok' => true, 'json' => '1', 'noValue' => false, 'error' => null, 'logs' => []]]],
     ]);
     $bridge = new class implements CodeMode\Contracts\ToolBridge
     {
@@ -271,7 +271,7 @@ it('asks for the whole journal when the loader does not hold the run', function 
         curl_setopt_array($ch, [
             CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer '.sidecar()['token']],
-            CURLOPT_POSTFIELDS => json_encode(['version' => 'loader-4/harness-4', 'source' => 'return await tools.echo({ a: 1 });', 'tools' => ['echo'], 'limits' => ['timeoutMs' => 5000, 'maxToolCalls' => 5, 'maxOutputBytes' => 1000, 'maxMemoryBytes' => 1 << 26], 'inputs' => ['nowMs' => 1, 'seed' => 1], ...$body]),
+            CURLOPT_POSTFIELDS => json_encode(['version' => 'loader-5/harness-5', 'source' => 'return await tools.echo({ a: 1 });', 'tools' => ['echo'], 'limits' => ['timeoutMs' => 5000, 'maxToolCalls' => 5, 'maxOutputBytes' => 1000, 'maxMemoryBytes' => 1 << 26], 'inputs' => ['nowMs' => 1, 'seed' => 1], ...$body]),
         ]);
 
         return array_map(fn ($l) => json_decode($l, true), array_values(array_filter(explode("\n", (string) curl_exec($ch)))));

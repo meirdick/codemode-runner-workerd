@@ -120,7 +120,7 @@ The sidecar prints `ready <url> workerd <date>` when the loader answers. It writ
 
 ## Protocol version
 
-The loader speaks `loader-4/harness-4` (rule 12.4). The runner sends its version in each run message, and the loader refuses another one. The runner checks the version of every message from the loader. A mismatch throws `RunnerUnavailable(misconfigured)`, and the message says: "Update the runner package and the loader together" and names `vendor/bin/codemode-workerd`. The sidecar copies the loader files from the installed package at each start, so a restart of the sidecar after `composer update` fixes it.
+The loader speaks `loader-5/harness-5` (rule 12.4). The runner sends its version in each run message, and the loader refuses another one. The runner checks the version of every message from the loader. A mismatch throws `RunnerUnavailable(misconfigured)`, and the message says: "Update the runner package and the loader together" and names `vendor/bin/codemode-workerd`. The sidecar copies the loader files from the installed package at each start, so a restart of the sidecar after `composer update` fixes it.
 
 ## Limits
 
